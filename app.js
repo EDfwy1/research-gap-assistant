@@ -107,7 +107,6 @@ const state = {
   abortController: null,
   resumeWaiters: [],
   testBusy: false,
-  conn: 'disconnected',
   focusGapId: null,
   viewer: null
 };
@@ -368,33 +367,6 @@ function showBlock(title, html, focusSelector) {
 
 /* ---------------- Key ---------------- */
 
-const CONN_STATES = {
-  disconnected: { text: '未连接', cls: 'neutral', title: '未填写有效 Key；连接状态未知。' },
-  unverified: { text: '未验证', cls: 'neutral', title: '已填写 Key，尚未测试连接。' },
-  testing: { text: '连接中…', cls: 'neutral', title: '正在向 api.deepseek.com 发送一次最小请求。' },
-  connected: { text: '已连接', cls: 'ok', title: '最近一次测试连接成功（HTTP 200）。' },
-  failed: { text: '连接失败', cls: 'bad', title: '最近一次测试连接失败；修改 Key 后可重试。' }
-};
-
-function renderConnBadge() {
-  const el = $('#connBadge');
-  if (!el) return;
-  if (state.mock) {
-    el.classList.add('hidden');
-    return;
-  }
-  const conf = CONN_STATES[state.conn] || CONN_STATES.disconnected;
-  el.textContent = conf.text;
-  el.className = `badge ${conf.cls}`;
-  el.title = conf.title;
-}
-
-function setConnState(next) {
-  if (!CONN_STATES[next]) return;
-  state.conn = next;
-  renderConnBadge();
-}
-
 function loadStoredKey() {
   try {
     return localStorage.getItem(KEY_STORAGE) || '';
@@ -440,9 +412,6 @@ function onKeyInput() {
   state.keyValid = /^sk-\S+$/.test(value);
   storeKey(state.keyValid ? value : '');
   renderKeyStatus();
-  // Key 变化后重置连接状态：有效 Key 为「未验证」，空/无效 Key 为「未连接」；
-  // 同时清除上一次的红色「连接失败」。
-  setConnState(state.keyValid ? 'unverified' : 'disconnected');
   renderStartHint();
 }
 
@@ -457,7 +426,6 @@ function clearKey() {
     result.textContent = '';
     result.className = 'test-result hidden';
   }
-  setConnState('disconnected');
   renderKeyStatus();
   renderStartHint();
   toast('已清除本机保存的 Key。');
@@ -506,22 +474,18 @@ async function testKey() {
   const testedKey = state.key;
   state.testBusy = true;
   updateTestButton();
-  setConnState('testing');
   renderTestResult('idle', '正在向 api.deepseek.com 发送一次最小请求…');
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
     const result = await testConnection(testedKey, { signal: controller.signal });
-    if (state.key === testedKey) setConnState('connected');
     const content = String(result.content || '').slice(0, 80);
     renderTestResult(
       'ok',
       `连接成功：HTTP ${result.status}，${result.latencyMs} ms，finish_reason=${result.finishReason || '—'}。\n模型回复：${content}`
     );
   } catch (err) {
-    // 仅当 Key 未在测试期间被修改时才标记失败；修改 Key 会重置状态，不能覆盖。
-    if (state.key === testedKey) setConnState('failed');
     if (err && err.code === 'aborted') {
       renderTestResult('bad', '连接测试超时（20 秒）或已取消；请检查网络与 CORS。');
     } else if (err instanceof LlmError && err.status === 401) {
@@ -779,8 +743,8 @@ function renderMode() {
   const badge = $('#modeBadge');
   if (badge) {
     badge.textContent = state.mock ? '示例模式' : '真实模式';
-    // 模式徽标始终为灰色 neutral；绿色只用于连接徽标的「已连接」。
-    badge.className = 'badge neutral';
+    // 两种模式都使用绿色徽标；切换模式只更新文案，颜色保持绿色。
+    badge.className = 'badge mode-active';
     badge.title = '当前运行模式由 URL 决定；请用右侧按钮切换';
   }
   const switcher = $('#modeSwitchBtn');
@@ -819,9 +783,8 @@ function renderMode() {
   }
   const status = $('#statusMode');
   if (status) {
-    status.textContent = `研究缺口挖掘助手 · MVP v0.7 · ${state.mock ? '示例模式（?mock=1）' : '真实模式'} · M1–M5`;
+    status.textContent = `研究缺口挖掘助手 · MVP v0.8 · ${state.mock ? '示例模式（?mock=1）' : '真实模式'} · M1–M5`;
   }
-  renderConnBadge();
 }
 
 function renderFileList() {
@@ -3105,8 +3068,6 @@ function init() {
   bindEvents();
   state.key = loadStoredKey();
   state.keyValid = /^sk-\S+$/.test(state.key);
-  // 页面加载时只按本地 Key 推断状态，不自动发起连接测试。
-  state.conn = state.keyValid ? 'unverified' : 'disconnected';
   const keyInput = $('#keyInput');
   if (keyInput) keyInput.value = state.key;
   renderMode();

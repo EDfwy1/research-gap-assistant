@@ -169,6 +169,7 @@ input:focus, select:focus, .btn:focus-visible, .step:focus-visible, .dropzone:fo
 .badge.warn { background: #fdf3e3; color: var(--warn); border-color: #f2ddba; }
 .badge.bad { background: #fdecea; color: var(--danger); border-color: #f5c9c4; }
 .badge.neutral { background: var(--soft); color: var(--muted); border-color: var(--line); }
+.badge.mode-active { background: var(--ok); color: #fff; border-color: var(--ok); }
 .badge.strong { background: #e8f0f8; color: var(--accent-dark); border-color: #c9dcee; }
 .badge.weak { background: #fdf3e3; color: var(--warn); border-color: #f2ddba; }
 
