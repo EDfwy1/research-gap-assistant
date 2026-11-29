@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.deepseek.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>研究缺口挖掘助手 · MVP v0.6（M1–M5）</title>
+<title>研究缺口挖掘助手 · MVP v0.7（M1–M5）</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -22,11 +22,12 @@
       <div class="logo" aria-hidden="true">RG</div>
       <div>
         <h1>研究缺口挖掘助手</h1>
-        <p>MVP v0.6 · M1–M5 · DeepSeek</p>
+        <p>MVP v0.7 · M1–M5 · DeepSeek</p>
       </div>
     </div>
     <div class="header-actions">
       <span id="modeBadge" class="badge neutral" title="当前运行模式由 URL 决定；请用右侧按钮切换">真实模式</span>
+      <span id="connBadge" class="badge neutral hidden" role="status" aria-live="polite" aria-atomic="true" title="连接状态由「测试连接」结果更新">未连接</span>
       <button class="btn ghost small" id="modeSwitchBtn" type="button">切换到示例模式</button>
       <button class="btn ghost" id="restartBtn" type="button">重新开始</button>
     </div>
@@ -253,7 +254,7 @@
 </main>
 
 <div class="statusbar">
-  <span id="statusMode">研究缺口挖掘助手 · MVP v0.6 · M1–M5</span>
+  <span id="statusMode">研究缺口挖掘助手 · MVP v0.7 · M1–M5</span>
   <span>CSP 仅允许 api.deepseek.com 与 cdn.jsdelivr.net · 无第三方分析脚本</span>
 </div>
 
