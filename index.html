@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.deepseek.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>研究缺口挖掘助手 · MVP v0.6（M1–M5）</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="bootWarning" class="boot-warning" role="alert">
+  <strong>页面脚本未加载：按钮不会响应。</strong>
+  请通过 HTTP 地址打开：<code>http://127.0.0.1:8765/index.html</code>（示例模式加 <code>?mock=1</code>）。
+  直接双击 HTML 文件（file://）时，浏览器会阻止 ES module 加载，需改用上述地址。
+</div>
+
+<header class="app-header">
+  <div class="app-header-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">RG</div>
+      <div>
+        <h1>研究缺口挖掘助手</h1>
+        <p>MVP v0.6 · M1–M5 · DeepSeek</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="modeBadge" class="badge neutral" title="当前运行模式由 URL 决定；请用右侧按钮切换">真实模式</span>
+      <button class="btn ghost small" id="modeSwitchBtn" type="button">切换到示例模式</button>
+      <button class="btn ghost" id="restartBtn" type="button">重新开始</button>
+    </div>
+  </div>
+</header>
+
+<div id="noticeBar" class="notice-bar">真实模式：将调用 DeepSeek API（费用自付）。示例模式请打开 index.html?mock=1，或点右上角「切换到示例模式」。Key 只保存在本机浏览器 localStorage。</div>
+
+<div id="unsavedBar" class="unsaved-bar hidden" role="status">
+  <span class="unsaved-text">结果尚未导出；关闭或刷新页面会丢失结果。</span>
+  <button class="btn small secondary" id="goExportBtn" type="button">去导出</button>
+</div>
+
+<nav class="stepper" id="stepper" aria-label="步骤">
+  <button class="step active" data-step="1" type="button"><span class="num">1</span>上传校验</button>
+  <button class="step" data-step="2" type="button"><span class="num">2</span>抽取核对</button>
+  <button class="step" data-step="3" type="button"><span class="num">3</span>研究缺口</button>
+  <button class="step" data-step="4" type="button"><span class="num">4</span>选题与导出</button>
+</nav>
+
+<main id="app">
+
+  <!-- 1 上传校验 -->
+  <section id="page-upload" class="page">
+    <div class="page-head">
+      <h2>上传文献</h2>
+      <p id="modeHint">一次分析 30–60 篇 PDF；少于 10 篇会提示样本不足。Key 只保存在本机浏览器。</p>
+    </div>
+
+    <div class="grid two">
+      <div class="card">
+        <h3>1. DeepSeek API Key</h3>
+        <p class="hint">只保存在本机浏览器 localStorage；不写入代码、日志或导出。发往 api.deepseek.com 时仅放在 Authorization 头。</p>
+        <div class="row key-row">
+          <input id="keyInput" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false" aria-label="DeepSeek API Key">
+          <button class="btn secondary" id="testKeyBtn" type="button">测试连接</button>
+          <button class="btn ghost" id="clearKeyBtn" type="button">清除 Key</button>
+        </div>
+        <p id="keyStatus" class="hint" role="status">尚未填写</p>
+        <div id="testResult" class="test-result hidden" role="status"></div>
+      </div>
+
+      <div class="card">
+        <h3>2. 数据发送告知</h3>
+        <label class="consent">
+          <input id="consentCheck" type="checkbox">
+          <span id="consentText">我确认：正式模式会把 PDF 文本发送至 DeepSeek API；我只上传公开发表论文，不上传未公开或涉密材料。</span>
+        </label>
+        <p id="consentStatus" class="hint">未勾选；未勾选不能开始分析。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>3. 选择文献</h3>
+      <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="选择或拖入 PDF 文件">
+        <p><strong>点击选择</strong> 或把 PDF 拖到这里</p>
+        <p class="muted small">常规 30–60 篇 · 单篇 ≤30MB · 合计 ≤500MB · 示例模式 5 篇</p>
+        <input id="fileInput" type="file" multiple accept=".pdf,application/pdf" hidden>
+      </div>
+      <div class="row">
+        <button class="btn secondary" id="loadSampleBtn" type="button">载入 5 篇示例文献</button>
+        <button class="btn ghost" id="clearFilesBtn" type="button">清空文件</button>
+      </div>
+      <p class="hint" id="uploadHint">仅支持 PDF；同名不同文件按 SHA-256 哈希去重。文本层检测在真实解析时进行。</p>
+    </div>
+
+    <div class="card">
+      <div class="spread">
+        <h3>4. 校验清单</h3>
+        <span id="fileSummary" class="muted">尚未选择文件</span>
+      </div>
+      <div id="fileList" class="file-list"></div>
+      <p id="validationMsg" class="hint" role="status"></p>
+    </div>
+
+    <div class="card">
+      <div class="spread">
+        <div>
+          <h3>5. 预估费用</h3>
+          <p class="hint">按 PRD §7.5：抽取 deepseek-v4-flash + 综合 deepseek-v4-pro，含 1.5 倍重试/分块系数；实际以 API 账单为准。</p>
+          <p id="costBasis" class="hint">尚未选择可分析文献。</p>
+        </div>
+        <div class="cost-wrap">
+          <div id="costValue" class="cost">¥0.00–¥0.00</div>
+          <div class="hint">硬上限 ¥30/批</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-actions">
+      <p id="startHint" class="hint"></p>
+      <button class="btn primary" id="startBtn" type="button">开始分析</button>
+    </div>
+
+    <div id="runPanel" class="card hidden">
+      <div class="spread">
+        <h3>运行进度</h3>
+        <span id="runPhase" class="badge neutral">准备中</span>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+      <div class="spread">
+        <span id="progressText" class="muted">0 / 0</span>
+        <span id="progressPct" class="muted">0%</span>
+      </div>
+      <div class="chips">
+        <span>成功 <b id="doneCount">0</b></span>
+        <span>失败 <b id="failCount">0</b></span>
+        <span>排除 <b id="excludedCount">0</b></span>
+        <span>已解析 <b id="parsedCount">0</b></span>
+        <span>已用费用 <b id="runCost">¥0.00</b></span>
+        <span>预计剩余 <b id="eta">—</b></span>
+        <span>综合用时 <b id="synthElapsed">—</b></span>
+      </div>
+      <div class="run-actions">
+        <button class="btn secondary" id="pauseBtn" type="button">暂停</button>
+        <button class="btn danger-ghost" id="cancelBtn" type="button">取消</button>
+      </div>
+      <div id="runLog" class="log" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 2 抽取核对 -->
+  <section id="page-review" class="page hidden">
+    <div class="page-head">
+      <h2>抽取核对</h2>
+      <p>本阶段只读；抽取完成后自动判重、归并主题簇并生成缺口与选题，无需手动触发。单篇重跑（P1）后续实现。</p>
+    </div>
+    <div id="batchMeta" class="chips"></div>
+    <div id="reviewSummary" class="chips"></div>
+    <div id="synthNotice" class="notice-inline hidden" role="status"></div>
+    <div class="row filter-row">
+      <button class="chip-btn active" data-filter="all" type="button">全部</button>
+      <button class="chip-btn" data-filter="failed" type="button">仅看失败</button>
+      <button class="chip-btn" data-filter="excluded" type="button">仅看排除</button>
+    </div>
+    <div id="paperList" class="paper-list"></div>
+    <div class="page-actions">
+      <button class="btn ghost" id="backUploadBtn" type="button">上一步</button>
+      <button class="btn primary" id="nextGapsBtn" type="button">查看研究缺口</button>
+    </div>
+  </section>
+
+  <!-- 3 研究缺口 -->
+  <section id="page-gaps" class="page hidden">
+    <div class="page-head">
+      <h2>研究缺口</h2>
+      <p>强证据（G1）来自作者自述局限/未来方向/结论；弱证据（G2）为同主题簇跨文献推断，单独标注。</p>
+    </div>
+    <div id="batchOverview" class="card overview-card"></div>
+    <div class="card">
+      <div class="spread">
+        <h3>主题簇</h3>
+        <span id="clusterSummary" class="muted"></span>
+      </div>
+      <div id="clusterList" class="cluster-list"></div>
+    </div>
+    <div class="gap-group">
+      <div class="group-head">
+        <h3>强证据缺口（G1）</h3>
+        <span id="g1Count" class="badge strong">0</span>
+      </div>
+      <div id="gapListG1" class="gap-list"></div>
+    </div>
+    <div class="gap-group">
+      <div class="group-head">
+        <h3>弱证据缺口（G2）</h3>
+        <span id="g2Count" class="badge weak">0</span>
+      </div>
+      <div id="gapListG2" class="gap-list"></div>
+    </div>
+    <div id="gapEmpty" class="empty hidden">
+      <h3>未发现满足门槛的缺口</h3>
+      <p>可查看下方排除台账，或补充同主题文献后重新分析。</p>
+    </div>
+    <section class="card ledger-card">
+      <div class="spread">
+        <h3>排除台账</h3>
+        <span id="exclusionSummary" class="muted"></span>
+      </div>
+      <div id="exclusionFilters" class="row filter-row">
+        <button class="chip-btn active" data-exclusion-filter="all" type="button">全部</button>
+        <button class="chip-btn" data-exclusion-filter="paper" type="button">文献</button>
+        <button class="chip-btn" data-exclusion-filter="gap" type="button">缺口</button>
+        <button class="chip-btn" data-exclusion-filter="topic" type="button">选题</button>
+      </div>
+      <div id="excludedList" class="ledger-list"></div>
+    </section>
+    <div class="page-actions">
+      <button class="btn ghost" id="backReviewBtn" type="button">上一步</button>
+      <button class="btn primary" id="nextTopicsBtn" type="button">查看选题</button>
+    </div>
+  </section>
+
+  <!-- 4 选题与导出 -->
+  <section id="page-topics" class="page hidden">
+    <div class="page-head">
+      <h2>选题与导出</h2>
+      <p>每个缺口给出 1–3 个候选选题；字段完整，可回到对应缺口或证据。四种载体使用同一份数据。</p>
+    </div>
+    <div id="topicSummary" class="chips"></div>
+    <div id="topicList" class="topic-list"></div>
+    <div id="exportPanel" class="card">
+      <div class="spread">
+        <h3>导出</h3>
+        <span id="exportStatus" class="muted"></span>
+      </div>
+      <p class="hint">网页、Markdown、Word、CSV×3 使用同一份数据；导出条目、字段与数值与本页一致。Word 用 docx 8.5.0（CDN，版本锁定），CSV 为 UTF-8 BOM。</p>
+      <p id="exportNote" class="hint"></p>
+      <div class="export-grid">
+        <button class="btn primary" id="exportMdBtn" type="button">导出 Markdown (.md)</button>
+        <button class="btn secondary" id="exportWordBtn" type="button">导出 Word (.docx)</button>
+        <button class="btn secondary" id="exportCsvGapBtn" type="button">导出 CSV：缺口表</button>
+        <button class="btn secondary" id="exportCsvEvidenceBtn" type="button">导出 CSV：证据表</button>
+        <button class="btn secondary" id="exportCsvTopicBtn" type="button">导出 CSV：选题表</button>
+      </div>
+      <p class="hint">Word 使用 docx 8.5.0（cdn.jsdelivr.net，版本锁定）；CSV 为 UTF-8 BOM，Excel 打开中文不乱码。参考文献为 GB/T 7714-2015；元数据缺失时输出「未识别」并标注降级。</p>
+    </div>
+    <div class="page-actions">
+      <button class="btn ghost" id="backGapsBtn" type="button">上一步</button>
+      <button class="btn ghost" id="restartBtn2" type="button">重新开始</button>
+    </div>
+  </section>
+
+</main>
+
+<div class="statusbar">
+  <span id="statusMode">研究缺口挖掘助手 · MVP v0.6 · M1–M5</span>
+  <span>CSP 仅允许 api.deepseek.com 与 cdn.jsdelivr.net · 无第三方分析脚本</span>
+</div>
+
+<!-- PDF 查看器 / 证据高亮 -->
+<div id="pdfOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="PDF 查看器">
+  <div class="pdf-panel">
+    <div class="overlay-head">
+      <div>
+        <h3 id="pdfTitle">PDF 查看器</h3>
+        <p id="pdfMeta" class="hint"></p>
+      </div>
+      <button class="btn ghost" id="pdfCloseBtn" type="button">关闭</button>
+    </div>
+    <div class="pdf-toolbar">
+      <button class="btn ghost small" id="pdfPrevBtn" type="button">上一页</button>
+      <label class="pdf-page-jump">
+        第
+        <input id="pdfPageInput" type="number" min="1" step="1" inputmode="numeric" aria-label="跳转到页码">
+        /
+        <span id="pdfPageTotal">0</span>
+        页
+      </label>
+      <button class="btn ghost small" id="pdfNextBtn" type="button">下一页</button>
+      <span id="pdfLocationBadge" class="badge neutral">—</span>
+    </div>
+    <div id="pdfStatus" class="notice-inline hidden" role="status"></div>
+    <div id="pdfStage" class="pdf-stage">
+      <div class="pdf-canvas-wrap">
+        <canvas id="pdfCanvas" class="pdf-canvas"></canvas>
+        <div id="pdfHighlightLayer" class="pdf-highlight-layer" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div id="pdfFallback" class="pdf-fallback hidden"></div>
+    <p id="pdfHint" class="hint">点击证据打开对应页并高亮原句；无法匹配时至少定位到页并明确提示「仅页级定位」。</p>
+  </div>
+</div>
+
+<!-- 通用弹窗 -->
+<div id="modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody" class="modal-body"></div>
+    <div id="modalActions" class="modal-actions"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

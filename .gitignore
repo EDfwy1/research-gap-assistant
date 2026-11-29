@@ -1,0 +1,8 @@
+.DS_Store
+.env
+.env.*
+*.key
+*.pem
+*.zip
+*.pdf
+node_modules/
